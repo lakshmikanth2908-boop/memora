@@ -40,8 +40,13 @@ services:
     staticPublishPath: dist
     envVars:
       - key: VITE_API_URL
-        value: https://memora-backend-9qps.onrender.com
+        value: ""
     routes:
+      - type: rewrite
+        source: /api/*
+        destination: https://memora-backend-9qps.onrender.com/api/*
+        priority: 0
       - type: rewrite
         source: /*
         destination: /index.html
+        priority: 1
