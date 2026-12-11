@@ -38,7 +38,9 @@ function Login({ onDone }) {
       auth.set(r.token);
       onDone();
     } catch (e2) {
-      setErr(e2.status === 401 ? "That passcode is not correct. Check CAREGIVER_PASSCODE in backend/.env." : "Can't reach the server. Is the backend running on port 8000?");
+      setErr(e2.status === 401
+        ? "That passcode is not correct."
+        : "Can't reach the server. It may be waking up; please try again in a moment.");
     }
   }
   return (

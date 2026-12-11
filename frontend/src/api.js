@@ -10,7 +10,19 @@ export const auth = {
 async function req(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
-  const r = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+  let r;
+  const retry = path === "/api/auth/login";
+  for (let attempt = 0; attempt < (retry ? 4 : 1); attempt++) {
+    try {
+      r = await fetch(`${API_BASE}${path}`, { ...opts, headers });
+    } catch (e) {
+      if (!retry || attempt === 3) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+      continue;
+    }
+    if (!retry || ![502, 503, 504].includes(r.status) || attempt === 3) break;
+    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+  }
   if (!r.ok) {
     let detail = r.statusText;
     try { const j = await r.json(); if (typeof j.detail === "string") detail = j.detail; } catch {}
