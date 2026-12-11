@@ -12,16 +12,16 @@ async function req(path, opts = {}) {
   if (token) headers.Authorization = `Bearer ${token}`;
   let r;
   const retry = path === "/api/auth/login";
-  for (let attempt = 0; attempt < (retry ? 4 : 1); attempt++) {
+  for (let attempt = 0; attempt < (retry ? 6 : 1); attempt++) {
     try {
       r = await fetch(`${API_BASE}${path}`, { ...opts, headers });
     } catch (e) {
-      if (!retry || attempt === 3) throw e;
-      await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+      if (!retry || attempt === 5) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
       continue;
     }
-    if (!retry || ![502, 503, 504].includes(r.status) || attempt === 3) break;
-    await new Promise((resolve) => setTimeout(resolve, 1500 * (attempt + 1)));
+    if (!retry || ![502, 503, 504].includes(r.status) || attempt === 5) break;
+    await new Promise((resolve) => setTimeout(resolve, 2500 * (attempt + 1)));
   }
   if (!r.ok) {
     let detail = r.statusText;
