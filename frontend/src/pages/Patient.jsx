@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { fixWebmDuration } from "@fix-webm-duration/fix";
 import { api } from "../api.js";
 import Robot from "../Robot.jsx";
 
@@ -50,6 +51,7 @@ export default function Patient() {
   const streamRef = useRef(null);
   const recRef = useRef(null);
   const chunks = useRef([]);
+  const recordingStartedAt = useRef(0);
   const voiceContext = useRef(null);
   const clock = useClock(profile.timezone);
 
@@ -180,7 +182,15 @@ export default function Patient() {
           say("I didn't hear anything. Please tap Talk and speak for a moment.");
           return;
         }
-        fd.append("audio", new Blob(chunks.current, { type: actualType }), `speech.${ext}`);
+        let blob = new Blob(chunks.current, { type: actualType });
+        if (actualType.includes("webm")) {
+          try {
+            blob = await fixWebmDuration(blob, Date.now() - recordingStartedAt.current);
+          } catch {
+            // Send the original WebM recording if duration repair fails.
+          }
+        }
+        fd.append("audio", blob, `speech.${ext}`);
         try {
           const t = await api.form("/api/transcribe", fd);
           if (!t.text) { say("I didn't catch that. Could you say it again?"); return; }
@@ -190,6 +200,7 @@ export default function Patient() {
         }
       };
       recRef.current = rec;
+      recordingStartedAt.current = Date.now();
       rec.start(250);
       setMode("listening");
       setCaption("I'm listening. Tap again when you're done.");

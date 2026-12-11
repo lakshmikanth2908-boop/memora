@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
+import { fixWebmDuration } from "@fix-webm-duration/fix";
 import { api, auth } from "../api.js";
 import Robot from "../Robot.jsx";
 
@@ -80,6 +81,7 @@ function People({ list, reload }) {
   const voiceRecorder = useRef(null);
   const voiceStream = useRef(null);
   const voiceChunks = useRef([]);
+  const voiceStartedAt = useRef(0);
 
   useEffect(() => {
     if (!voiceFile) { setVoicePreview(""); return; }
@@ -113,16 +115,25 @@ function People({ list, reload }) {
       const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
       voiceChunks.current = [];
       rec.ondataavailable = (e) => { if (e.data.size) voiceChunks.current.push(e.data); };
-      rec.onstop = () => {
+      rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const type = rec.mimeType || "audio/webm";
         const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
         const blob = new Blob(voiceChunks.current, { type });
-        setVoiceFile(new File([blob], `voice-note.${ext}`, { type }));
+        let fixedBlob = blob;
+        if (type.includes("webm") && voiceChunks.current.length) {
+          try {
+            fixedBlob = await fixWebmDuration(blob, Date.now() - voiceStartedAt.current);
+          } catch {
+            setMsg({ ok: false, text: "The recording was saved, but its preview duration could not be calculated." });
+          }
+        }
+        setVoiceFile(new File([fixedBlob], `voice-note.${ext}`, { type }));
         setRecording(false);
       };
       voiceRecorder.current = rec;
-      rec.start();
+      voiceStartedAt.current = Date.now();
+      rec.start(250);
       setRecording(true);
       setMsg({ ok: true, text: "" });
     } catch {
