@@ -124,7 +124,12 @@ async def api_add_person(
             raise HTTPException(status_code=400, detail="The voice note is empty.")
     pid = store.add_person(name.strip(), relation.strip(), _parse_memories(memories), vectors)
     if voice_data:
-        store.save_voice_note(pid, voice_data, voice_note.filename, voice_note.content_type)
+        try:
+            store.save_voice_note(pid, voice_data, voice_note.filename, voice_note.content_type)
+        except ValueError as e:
+            store.delete_person(pid)
+            store.delete_voice_note(pid)
+            raise HTTPException(status_code=400, detail=str(e))
     return {"person_id": pid, "faces_used": len(vectors)}
 
 
@@ -158,7 +163,10 @@ async def api_update_person(
             raise HTTPException(status_code=400, detail="The voice note is empty.")
     store.update_person(person_id, name.strip(), relation.strip(), _parse_memories(memories), vectors)
     if voice_data:
-        store.save_voice_note(person_id, voice_data, voice_note.filename, voice_note.content_type)
+        try:
+            store.save_voice_note(person_id, voice_data, voice_note.filename, voice_note.content_type)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
     # Refresh any active session currently tracking this person_id
     for sess in SESSIONS.values():
         if sess["person"] and sess["person"].get("person_id") == person_id:

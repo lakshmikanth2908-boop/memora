@@ -36,6 +36,20 @@ _VOICE_CONTENT_EXTENSIONS = {
     "audio/x-m4a": ".m4a",
 }
 
+
+def _voice_format(data):
+    if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WAVE":
+        return ".wav"
+    if len(data) >= 4 and data[:4] == b"\x1a\x45\xdf\xa3":
+        return ".webm"
+    if len(data) >= 4 and data[:4] == b"OggS":
+        return ".ogg"
+    if len(data) >= 3 and data[:3] == b"ID3":
+        return ".mp3"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        return ".m4a"
+    return None
+
 def _best_consensus(scored_payloads):
     """Aggregate similarity scores per person_id so multi-photo enrollments reinforce accuracy."""
     scores_by_pid = defaultdict(list)
@@ -172,7 +186,9 @@ def validate_voice_note(filename, content_type):
 def save_voice_note(pid, data, filename, content_type):
     """Replace one person's voice note with an atomic local file write."""
     uuid.UUID(pid)
-    ext = validate_voice_note(filename, content_type)
+    ext = _voice_format(data)
+    if not ext:
+        raise ValueError("The audio file is damaged or uses an unsupported format.")
     os.makedirs(_VOICE_DIR, exist_ok=True)
     target = os.path.join(_VOICE_DIR, f"{pid}{ext}")
     tmp = target + ".tmp"
@@ -195,7 +211,15 @@ def voice_note_path(pid):
     for name in os.listdir(_VOICE_DIR):
         stem, ext = os.path.splitext(name)
         if stem == pid and ext in _VOICE_EXTENSIONS:
-            return os.path.join(_VOICE_DIR, name)
+            path = os.path.join(_VOICE_DIR, name)
+            try:
+                with open(path, "rb") as f:
+                    header = f.read(12)
+            except OSError:
+                continue
+            if _voice_format(header) == ext:
+                return path
+            os.remove(path)
     return None
 
 
