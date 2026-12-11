@@ -10,6 +10,7 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, UploadF
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel
+from starlette.concurrency import run_in_threadpool
 
 from . import config as C
 from . import face, llm, store
@@ -107,7 +108,7 @@ async def api_add_person(
         data = await p.read()
         if not data:
             continue
-        vec = face.embed(data)
+        vec = await run_in_threadpool(face.embed, data)
         if vec is not None:
             vectors.append(vec)
     if not vectors:
@@ -143,7 +144,7 @@ async def api_update_person(
         data = await p.read()
         if not data:
             continue
-        vec = face.embed(data)
+        vec = await run_in_threadpool(face.embed, data)
         if vec is not None:
             vectors.append(vec)
     voice_data = None
@@ -221,7 +222,7 @@ async def api_recognize(
 ):
     sess = SESSIONS[session_id]
     data = await photo.read()
-    vec = face.embed(data)
+    vec = await run_in_threadpool(face.embed, data)
     if vec is None:
         _set_session_person(sess, None)
         return {"status": "no_face"}
