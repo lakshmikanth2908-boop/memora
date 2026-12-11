@@ -252,7 +252,7 @@ async def api_transcribe(audio: UploadFile = File(...)):
     if not data:
         raise HTTPException(status_code=400, detail="No audio was recorded.")
     try:
-        text = llm.transcribe(data, audio.filename or "speech.webm")
+        text = await run_in_threadpool(llm.transcribe, data, audio.filename or "speech.webm")
     except httpx.HTTPStatusError as e:
         detail = "The speech service rejected the recording."
         try:

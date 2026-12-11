@@ -162,7 +162,14 @@ export default function Patient() {
           && MediaRecorder.isTypeSupported(type)) || "";
       const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
       chunks.current = [];
-      rec.ondataavailable = (e) => chunks.current.push(e.data);
+      rec.ondataavailable = (e) => {
+        if (e.data.size) chunks.current.push(e.data);
+      };
+      rec.onerror = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setMode("idle");
+        say("I couldn't record your voice. Please check microphone access and try again.");
+      };
       rec.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setMode("thinking");
@@ -183,7 +190,7 @@ export default function Patient() {
         }
       };
       recRef.current = rec;
-      rec.start();
+      rec.start(250);
       setMode("listening");
       setCaption("I'm listening. Tap again when you're done.");
     } catch {
