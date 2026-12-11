@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { fixWebmDuration } from "@fix-webm-duration/fix";
+import { startWavRecording } from "../audio.js";
 import { api, auth } from "../api.js";
 import Robot from "../Robot.jsx";
 
@@ -80,8 +80,6 @@ function People({ list, reload }) {
   const [voicePreview, setVoicePreview] = useState("");
   const voiceRecorder = useRef(null);
   const voiceStream = useRef(null);
-  const voiceChunks = useRef([]);
-  const voiceStartedAt = useRef(0);
 
   useEffect(() => {
     if (!voiceFile) { setVoicePreview(""); return; }
@@ -109,31 +107,16 @@ function People({ list, reload }) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       voiceStream.current = stream;
-      const preferred = ["audio/webm", "audio/ogg", "audio/mp4"]
-        .find((type) => typeof MediaRecorder.isTypeSupported === "function"
-          && MediaRecorder.isTypeSupported(type));
-      const rec = new MediaRecorder(stream, preferred ? { mimeType: preferred } : undefined);
-      voiceChunks.current = [];
-      rec.ondataavailable = (e) => { if (e.data.size) voiceChunks.current.push(e.data); };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        const type = rec.mimeType || "audio/webm";
-        const ext = type.includes("ogg") ? "ogg" : type.includes("mp4") ? "m4a" : "webm";
-        const blob = new Blob(voiceChunks.current, { type });
-        let fixedBlob = blob;
-        if (type.includes("webm") && voiceChunks.current.length) {
-          try {
-            fixedBlob = await fixWebmDuration(blob, Date.now() - voiceStartedAt.current);
-          } catch {
-            setMsg({ ok: false, text: "The recording was saved, but its preview duration could not be calculated." });
-          }
-        }
-        setVoiceFile(new File([fixedBlob], `voice-note.${ext}`, { type }));
+      const recorder = startWavRecording(stream, (blob) => {
+        setVoiceFile(new File([blob], "voice-note.wav", { type: "audio/wav" }));
         setRecording(false);
-      };
-      voiceRecorder.current = rec;
-      voiceStartedAt.current = Date.now();
-      rec.start(250);
+      }, () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setRecording(false);
+        setMsg({ ok: false, text: "This browser cannot record audio. You can upload a WAV or other audio file instead." });
+      });
+      if (!recorder) return;
+      voiceRecorder.current = recorder;
       setRecording(true);
       setMsg({ ok: true, text: "" });
     } catch {

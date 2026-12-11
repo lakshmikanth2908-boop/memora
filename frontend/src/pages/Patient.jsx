@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { fixWebmDuration } from "@fix-webm-duration/fix";
+import { startWavRecording } from "../audio.js";
 import { api } from "../api.js";
 import Robot from "../Robot.jsx";
 
@@ -50,8 +50,6 @@ export default function Patient() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const recRef = useRef(null);
-  const chunks = useRef([]);
-  const recordingStartedAt = useRef(0);
   const voiceContext = useRef(null);
   const clock = useClock(profile.timezone);
 
@@ -155,42 +153,18 @@ export default function Patient() {
     window.speechSynthesis?.cancel();
 
     try {
-      if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === "undefined") {
+      if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error("Audio recording is not supported");
       }
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mimeType = ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus"]
-        .find((type) => typeof MediaRecorder.isTypeSupported === "function"
-          && MediaRecorder.isTypeSupported(type)) || "";
-      const rec = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
-      chunks.current = [];
-      rec.ondataavailable = (e) => {
-        if (e.data.size) chunks.current.push(e.data);
-      };
-      rec.onerror = () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setMode("idle");
-        say("I couldn't record your voice. Please check microphone access and try again.");
-      };
-      rec.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
+      const recorder = startWavRecording(stream, async (blob) => {
         setMode("thinking");
         const fd = new FormData();
-        const actualType = rec.mimeType || "audio/webm";
-        const ext = actualType.includes("ogg") ? "ogg" : "webm";
-        if (!chunks.current.length) {
+        if (!blob.size) {
           say("I didn't hear anything. Please tap Talk and speak for a moment.");
           return;
         }
-        let blob = new Blob(chunks.current, { type: actualType });
-        if (actualType.includes("webm")) {
-          try {
-            blob = await fixWebmDuration(blob, Date.now() - recordingStartedAt.current);
-          } catch {
-            // Send the original WebM recording if duration repair fails.
-          }
-        }
-        fd.append("audio", blob, `speech.${ext}`);
+        fd.append("audio", blob, "speech.wav");
         try {
           const t = await api.form("/api/transcribe", fd);
           if (!t.text) { say("I didn't catch that. Could you say it again?"); return; }
@@ -198,10 +172,13 @@ export default function Patient() {
         } catch {
           say("I couldn't hear that. You can tap a question or type below.");
         }
-      };
-      recRef.current = rec;
-      recordingStartedAt.current = Date.now();
-      rec.start(250);
+      }, () => {
+        stream.getTracks().forEach((t) => t.stop());
+        setMode("idle");
+        say("I couldn't record your voice. Please check microphone access and try again.");
+      });
+      if (!recorder) return;
+      recRef.current = recorder;
       setMode("listening");
       setCaption("I'm listening. Tap again when you're done.");
     } catch {
