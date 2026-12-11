@@ -1,0 +1,47 @@
+services:
+  - type: web
+    name: memora-backend
+    runtime: python
+    rootDir: backend
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /api/profile
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: CAREGIVER_PASSCODE
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: LLM_MODEL
+        value: openai/gpt-oss-120b
+      - key: LLM_FALLBACKS
+        value: openai/gpt-oss-20b
+      - key: STT_MODEL
+        value: whisper-large-v3-turbo
+      - key: QDRANT_MODE
+        value: local
+      - key: QDRANT_PATH
+        value: /tmp/memora-qdrant
+      - key: PATIENT_NAME
+        value: Dolu
+      - key: PATIENT_HOME
+        value: Ballari
+      - key: TIMEZONE
+        value: Asia/Kolkata
+      - key: SIM_THRESHOLD
+        value: "0.6"
+
+  - type: web
+    name: memora-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm install && npm run build
+    staticPublishPath: dist
+    envVars:
+      - key: VITE_API_URL
+        value: https://memora-backend.onrender.com
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

@@ -1,0 +1,11 @@
+fastapi
+uvicorn[standard]
+python-multipart
+python-dotenv
+qdrant-client
+httpx
+pyjwt
+pillow
+numpy
+tzdata
+facenet-pytorch   # pulls torch; if install conflicts, see README
