@@ -6,7 +6,7 @@ sister"), and holds calm, consistent conversations, including when the same ques
 
 ```
 MEMORA/
-├── backend/    FastAPI · MTCNN + FaceNet · Qdrant (local) · Groq (Llama + Whisper)
+├── backend/    FastAPI · OpenCV face recognition · Qdrant (local) · Groq (Llama + Whisper)
 └── frontend/   React + Vite · /patient (orb avatar, camera, voice) · /caregiver (dashboard)
 ```
 
@@ -46,7 +46,7 @@ Use **Chrome** (camera, microphone and speech synthesis all work on `localhost`)
 
 ## Test
 ```bash
-cd backend && pytest tests -q     # no torch or API key needed
+cd backend && pytest tests -q     # no API key needed
 ```
 
 ## Ideas if you have time left

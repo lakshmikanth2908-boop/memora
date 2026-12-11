@@ -1,4 +1,4 @@
-"""Runs without torch or a Groq key: face.embed is stubbed, LLM falls back."""
+"""Runs without a Groq key: face.embed is stubbed, LLM falls back."""
 import os, tempfile
 os.environ.update(QDRANT_PATH=tempfile.mkdtemp(), CAREGIVER_PASSCODE="pw", GROQ_API_KEY="")
 from fastapi.testclient import TestClient

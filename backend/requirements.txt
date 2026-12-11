@@ -8,4 +8,4 @@ pyjwt
 pillow
 numpy
 tzdata
-facenet-pytorch   # pulls torch; if install conflicts, see README
+opencv-contrib-python-headless
