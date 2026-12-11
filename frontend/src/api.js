@@ -11,7 +11,7 @@ async function req(path, opts = {}) {
   const headers = { ...(opts.headers || {}) };
   if (token) headers.Authorization = `Bearer ${token}`;
   let r;
-  const retry = path === "/api/auth/login";
+  const retry = path === "/api/auth/login" || opts.method === "POST";
   for (let attempt = 0; attempt < (retry ? 6 : 1); attempt++) {
     try {
       r = await fetch(`${API_BASE}${path}`, { ...opts, headers });
